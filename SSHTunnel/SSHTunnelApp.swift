@@ -38,7 +38,7 @@ struct SSHTunnelApp: App {
                     }
                     if settings.autoCheckForUpdates {
                         Task {
-                            if let info = await UpdateService.checkForUpdate() {
+                            if let info = try? await UpdateService.checkForUpdate() {
                                 NSApp.activate(ignoringOtherApps: true)
                                 showUpdateAlert(info: info)
                             }
@@ -58,6 +58,7 @@ struct SSHTunnelApp: App {
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                     processManager.disconnectOnQuit(configs: store.configs)
+                    processManager.removeAllAskPassScripts()
                 }
                 .sheet(item: $pendingImport) { config in
                     ImportConfirmView(config: config, store: store)
@@ -75,7 +76,7 @@ struct SSHTunnelApp: App {
     }
 
     private func autoConnectOnLaunch() {
-        for config in store.configs where config.autoConnect {
+        for config in store.configs where config.autoConnect && config.isConnectable {
             processManager.connect(config)
         }
     }

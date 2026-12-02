@@ -32,6 +32,12 @@ struct TunnelEntry: Codable, Identifiable, Hashable {
     var remotePort: UInt16 = 0
     var bindAddress: String = ""
 
+    var isComplete: Bool {
+        guard localPort > 0 else { return false }
+        if type == .dynamic { return true }
+        return !remoteHost.trimmingCharacters(in: .whitespaces).isEmpty && remotePort > 0
+    }
+
     var sshArgument: String {
         let bind = bindAddress.isEmpty ? "" : "\(bindAddress):"
         switch type {
@@ -73,6 +79,13 @@ struct SSHTunnelConfig: Codable, Identifiable, Hashable {
 
     var displayLabel: String {
         name.isEmpty ? host : name
+    }
+
+    var isConnectable: Bool {
+        !host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && tunnels.allSatisfy(\.isComplete)
+            && (!tunnels.isEmpty || !additionalArgs.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     init(from decoder: Decoder) throws {

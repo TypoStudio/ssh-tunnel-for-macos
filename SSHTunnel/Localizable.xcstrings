@@ -455,12 +455,42 @@
     "Copyright (c) 2026 TypoStudio (typ0s2d10@gmail.com)" : {
 
     },
+    "Couldn't check for updates. Check your internet connection and try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트를 확인할 수 없습니다. 인터넷 연결을 확인한 후 다시 시도하세요."
+          }
+        }
+      }
+    },
     "Delete" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "삭제"
+          }
+        }
+      }
+    },
+    "Delete tunnel \"%@\"? This cannot be undone." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "터널 \"%@\"을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
+          }
+        }
+      }
+    },
+    "Delete host \"%@\" from %@? This cannot be undone." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@에서 호스트 \"%1$@\"을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
           }
         }
       }
@@ -602,6 +632,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "활성화"
+          }
+        }
+      }
+    },
+    "Enter a host, a username and at least one complete forwarding rule to connect." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "연결하려면 호스트, 사용자 이름, 완성된 포워딩 규칙을 하나 이상 입력하세요."
           }
         }
       }
@@ -782,6 +822,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "키"
+          }
+        }
+      }
+    },
+    "Key passphrase (if the key has one)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키 암호(있는 경우)"
           }
         }
       }

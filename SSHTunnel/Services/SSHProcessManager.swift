@@ -33,11 +33,16 @@ final class SSHProcessManager {
             }
         }
         networkMonitor.start(queue: DispatchQueue.global(qos: .utility))
+        removeStaleAskPassScripts()
     }
+
+    var hasPendingReconnects: Bool { !pendingReconnect.isEmpty }
 
     /// Returns local ports that are already in use
     func checkPortConflicts(_ config: SSHTunnelConfig) -> [UInt16] {
         config.tunnels.compactMap { entry in
+            // -R listens on the server, so a local bind test says nothing
+            guard entry.type != .remote else { return nil }
             let port = entry.localPort
             guard port > 0 else { return nil }
             let sock = socket(AF_INET, SOCK_STREAM, 0)
@@ -73,12 +78,14 @@ final class SSHProcessManager {
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
-        process.arguments = buildArguments(for: config)
+        let storedSecret = KeychainService.getPassword(for: config.id)
+        let useKeyPassphrase = config.authMethod == .identityFile && !(storedSecret ?? "").isEmpty
+        process.arguments = buildArguments(for: config, useKeyPassphrase: useKeyPassphrase)
 
-        // If using password auth, use SSH_ASKPASS to provide it
-        if config.authMethod == .password,
-           let password = KeychainService.getPassword(for: config.id) {
-            let askpassScript = createAskPassScript(password: password, configId: config.id)
+        // Password auth, or an identity file with a saved passphrase: use SSH_ASKPASS to provide the secret
+        if let secret = storedSecret,
+           config.authMethod == .password || useKeyPassphrase {
+            let askpassScript = createAskPassScript(password: secret, configId: config.id, passphraseOnly: useKeyPassphrase)
             var env = ProcessInfo.processInfo.environment
             env["SSH_ASKPASS"] = askpassScript
             env["SSH_ASKPASS_REQUIRE"] = "force"
@@ -192,7 +199,7 @@ final class SSHProcessManager {
     }
 
     func disconnectAll() {
-        for id in processes.keys {
+        for id in Set(processes.keys).union(pendingReconnect) {
             disconnect(id)
         }
     }
@@ -219,7 +226,7 @@ final class SSHProcessManager {
         }
     }
 
-    private func buildArguments(for config: SSHTunnelConfig) -> [String] {
+    private func buildArguments(for config: SSHTunnelConfig, useKeyPassphrase: Bool) -> [String] {
         var args: [String] = [
             "-N",
             "-v",
@@ -236,6 +243,10 @@ final class SSHProcessManager {
                 args += ["-i", config.identityFile]
             }
             args += ["-o", "PasswordAuthentication=no"]
+            if useKeyPassphrase {
+                // askpass answers every prompt; keep the passphrase from going to keyboard-interactive
+                args += ["-o", "KbdInteractiveAuthentication=no"]
+            }
         case .password:
             args += ["-o", "PreferredAuthentications=password,keyboard-interactive"]
         }
@@ -290,13 +301,34 @@ final class SSHProcessManager {
 
     // MARK: - SSH_ASKPASS helper
 
-    private func createAskPassScript(password: String, configId: UUID) -> String {
+    /// - Parameter passphraseOnly: answer only ssh's own key passphrase prompt. A jump host's ssh inherits
+    ///   SSH_ASKPASS but not our -o options, so it would otherwise hand the passphrase to that host's password prompt.
+    private func createAskPassScript(password: String, configId: UUID, passphraseOnly: Bool) -> String {
         let tmpDir = FileManager.default.temporaryDirectory
         let scriptPath = tmpDir.appendingPathComponent("sshtunnel-askpass-\(configId.uuidString).sh").path
         let escaped = password.replacingOccurrences(of: "'", with: "'\\''")
-        let content = "#!/bin/sh\necho '\(escaped)'\n"
+        let answer = "printf '%s\\n' '\(escaped)'"
+        let content = passphraseOnly
+            ? "#!/bin/sh\ncase \"$1\" in\n\"Enter passphrase for key \"*) \(answer) ;;\n*) exit 1 ;;\nesac\n"
+            : "#!/bin/sh\n\(answer)\n"
         FileManager.default.createFile(atPath: scriptPath, contents: content.data(using: .utf8), attributes: [.posixPermissions: 0o700])
         return scriptPath
+    }
+
+    /// Synchronously deletes the askpass scripts of all tracked processes (quit path).
+    func removeAllAskPassScripts() {
+        for id in processes.keys {
+            cleanupAskPassScript(configId: id)
+        }
+    }
+
+    /// Deletes askpass scripts left behind by a previous run that crashed or was killed.
+    private func removeStaleAskPassScripts() {
+        let tmpDir = FileManager.default.temporaryDirectory
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: tmpDir.path)) ?? []
+        for file in files where file.hasPrefix("sshtunnel-askpass-") && file.hasSuffix(".sh") {
+            try? FileManager.default.removeItem(at: tmpDir.appendingPathComponent(file))
+        }
     }
 
     private func cleanupAskPassScript(configId: UUID) {

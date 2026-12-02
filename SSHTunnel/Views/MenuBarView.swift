@@ -27,6 +27,7 @@ struct MenuBarView: View {
                     }
                 }
                 .labelStyle(.titleAndIcon)
+                .disabled(!state.isActive && !config.isConnectable)
             }
         }
 
@@ -48,18 +49,23 @@ struct MenuBarView: View {
         Button(String(localized: "Disconnect All")) {
             processManager.disconnectAll()
         }
-        .disabled(!store.configs.contains { status.state(for: $0.id).isActive })
+        .disabled(!store.configs.contains { status.state(for: $0.id).isActive } && !processManager.hasPendingReconnects)
 
         Divider()
 
         Button(String(localized: "Check for Updates...")) {
             Task {
-                if let info = await UpdateService.checkForUpdate() {
+                do {
+                    let info = try await UpdateService.checkForUpdate()
                     NSApp.activate(ignoringOtherApps: true)
-                    showUpdateAlert(info: info)
-                } else {
+                    if let info {
+                        showUpdateAlert(info: info)
+                    } else {
+                        showUpToDateAlert()
+                    }
+                } catch {
                     NSApp.activate(ignoringOtherApps: true)
-                    showUpToDateAlert()
+                    showUpdateCheckFailedAlert()
                 }
             }
         }
@@ -72,6 +78,7 @@ struct MenuBarView: View {
         Button(String(localized: "Quit")) {
             processManager.disconnectAll()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                processManager.removeAllAskPassScripts()
                 NSApplication.shared.terminate(nil)
             }
         }

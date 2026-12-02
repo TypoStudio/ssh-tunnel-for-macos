@@ -4,6 +4,7 @@ struct SSHConfigListView: View {
     let store: SSHConfigStore
     @Binding var selection: UUID?
     @State private var searchText = ""
+    @State private var entryToDelete: SSHConfigEntry?
 
     private var filtered: [SSHConfigEntry] {
         if searchText.isEmpty { return store.entries }
@@ -59,13 +60,28 @@ struct SSHConfigListView: View {
                                     }
                                     Divider()
                                     Button(String(localized: "Delete"), role: .destructive) {
-                                        if selection == entry.id { selection = nil }
-                                        store.delete(entry.id)
+                                        entryToDelete = entry
                                     }
                                 }
                         }
                     }
                 }
+            }
+            .alert(
+                String(localized: "Delete"),
+                isPresented: Binding(
+                    get: { entryToDelete != nil },
+                    set: { if !$0 { entryToDelete = nil } }
+                ),
+                presenting: entryToDelete
+            ) { entry in
+                Button(String(localized: "Delete"), role: .destructive) {
+                    if selection == entry.id { selection = nil }
+                    store.delete(entry.id)
+                }
+                Button(String(localized: "Cancel"), role: .cancel) {}
+            } message: { entry in
+                Text(String(localized: "Delete host \"\(entry.host)\" from \(entry.sourceFile.lastPathComponent)? This cannot be undone."))
             }
             .overlay {
                 if store.entries.isEmpty {

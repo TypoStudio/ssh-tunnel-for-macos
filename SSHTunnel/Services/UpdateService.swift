@@ -30,24 +30,24 @@ enum UpdateService {
         }
     }
 
-    static func checkForUpdate() async -> UpdateInfo? {
+    static func checkForUpdate() async throws -> UpdateInfo? {
         guard let url = URL(string: "https://api.github.com/repos/TypoStudio/ssh-tunnel-for-macos/releases/latest") else {
-            return nil
+            throw URLError(.badURL)
         }
 
         var request = URLRequest(url: url)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.timeoutInterval = 10
 
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              let httpResponse = response as? HTTPURLResponse,
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse,
               httpResponse.statusCode == 200 else {
-            return nil
+            throw URLError(.badServerResponse)
         }
 
-        guard let release = try? JSONDecoder().decode(GitHubRelease.self, from: data),
-              let htmlURL = URL(string: release.htmlUrl) else {
-            return nil
+        let release = try JSONDecoder().decode(GitHubRelease.self, from: data)
+        guard let htmlURL = URL(string: release.htmlUrl) else {
+            throw URLError(.badServerResponse)
         }
 
         let remoteVersion = release.tagName.hasPrefix("v")
@@ -315,6 +315,15 @@ func showUpToDateAlert() {
     alert.informativeText = String(localized: "SSH Tunnel Manager %@", defaultValue: "SSH Tunnel Manager \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")")
     alert.addButton(withTitle: String(localized: "OK"))
     alert.alertStyle = .informational
+    alert.runModal()
+}
+
+@MainActor
+func showUpdateCheckFailedAlert() {
+    let alert = NSAlert()
+    alert.messageText = String(localized: "Couldn't check for updates. Check your internet connection and try again.")
+    alert.addButton(withTitle: String(localized: "OK"))
+    alert.alertStyle = .warning
     alert.runModal()
 }
 
