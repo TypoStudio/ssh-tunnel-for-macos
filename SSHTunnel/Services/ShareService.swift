@@ -245,7 +245,7 @@ enum ShareService {
 
         config.host = target
         config.name = target
-        config.additionalArgs = extra.joined(separator: " ")
+        config.additionalArgs = SSHTunnelConfig.removingBackgroundFlag(extra).joined(separator: " ")
         return config
     }
 

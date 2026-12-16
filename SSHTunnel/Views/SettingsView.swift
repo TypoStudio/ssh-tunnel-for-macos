@@ -61,6 +61,10 @@ private struct GeneralSettingsView: View {
                     Text(String(localized: "You're up to date."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                case .failed:
+                    Text(String(localized: "Couldn't check for updates. Check your internet connection and try again."))
+                        .font(.caption)
+                        .foregroundStyle(.red)
                 case .idle:
                     EmptyView()
                 }
@@ -72,11 +76,15 @@ private struct GeneralSettingsView: View {
     private func checkNow() {
         updateStatus = .checking
         Task {
-            if let info = await UpdateService.checkForUpdate() {
-                updateStatus = .available(version: info.version)
-                showUpdateAlert(info: info)
-            } else {
-                updateStatus = .upToDate
+            do {
+                if let info = try await UpdateService.checkForUpdate() {
+                    updateStatus = .available(version: info.version)
+                    showUpdateAlert(info: info)
+                } else {
+                    updateStatus = .upToDate
+                }
+            } catch {
+                updateStatus = .failed
             }
         }
     }
@@ -87,6 +95,7 @@ private enum UpdateCheckStatus: Equatable {
     case checking
     case available(version: String)
     case upToDate
+    case failed
 }
 
 // MARK: - About

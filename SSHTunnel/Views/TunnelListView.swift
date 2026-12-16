@@ -18,6 +18,7 @@ struct TunnelListView: View {
     @State private var showImport = false
     @State private var showProcesses = false
     @State private var showHelp = false
+    @State private var tunnelToDelete: SSHTunnelConfig?
 
     var body: some View {
         NavigationSplitView {
@@ -91,6 +92,7 @@ struct TunnelListView: View {
                                : String(localized: "Connect")) {
                             processManager.toggle(config)
                         }
+                        .disabled(!status.state(for: config.id).isActive && !config.isConnectable)
                         if status.state(for: config.id).isActive {
                             Button(String(localized: "Reconnect")) {
                                 processManager.reconnect(config)
@@ -104,14 +106,34 @@ struct TunnelListView: View {
                         }
                         Divider()
                         Button(String(localized: "Delete"), role: .destructive) {
-                            processManager.disconnect(config.id)
-                            store.delete(config.id)
-                            if selection == config.id {
-                                selection = nil
-                            }
+                            tunnelToDelete = config
                         }
                     }
             }
+        }
+        .onDeleteCommand {
+            if let selection, let config = store.configs.first(where: { $0.id == selection }) {
+                tunnelToDelete = config
+            }
+        }
+        .alert(
+            String(localized: "Delete"),
+            isPresented: Binding(
+                get: { tunnelToDelete != nil },
+                set: { if !$0 { tunnelToDelete = nil } }
+            ),
+            presenting: tunnelToDelete
+        ) { config in
+            Button(String(localized: "Delete"), role: .destructive) {
+                processManager.disconnect(config.id)
+                store.delete(config.id)
+                if selection == config.id {
+                    selection = nil
+                }
+            }
+            Button(String(localized: "Cancel"), role: .cancel) {}
+        } message: { config in
+            Text(String(localized: "Delete tunnel \"\(config.displayLabel)\"? This cannot be undone."))
         }
         .overlay {
             if store.configs.isEmpty {

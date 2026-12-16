@@ -32,6 +32,12 @@ struct TunnelEntry: Codable, Identifiable, Hashable {
     var remotePort: UInt16 = 0
     var bindAddress: String = ""
 
+    var isComplete: Bool {
+        guard localPort > 0 else { return false }
+        if type == .dynamic { return true }
+        return !remoteHost.trimmingCharacters(in: .whitespaces).isEmpty && remotePort > 0
+    }
+
     var sshArgument: String {
         let bind = bindAddress.isEmpty ? "" : "\(bindAddress):"
         switch type {
@@ -73,6 +79,54 @@ struct SSHTunnelConfig: Codable, Identifiable, Hashable {
 
     var displayLabel: String {
         name.isEmpty ? host : name
+    }
+
+    /// `additionalArgs` as ssh arguments, ready to launch with.
+    var launchExtraArgs: [String] {
+        Self.removingBackgroundFlag(additionalArgs.split(separator: " ").map(String.init))
+    }
+
+    private static let noValueFlags = Set("46AaCfGgKkMNnqsTtVvXxYy")
+    private static let valueFlags = Set("BbcDEeFIiJLlmOoPpQRSWw")
+
+    /// Drops `-f`, alone or inside a bundle such as `-fN`. With it ssh forks into the
+    /// background and the process the app started exits, so the app reports the tunnel
+    /// as disconnected while the forked ssh keeps the ports open out of its reach.
+    static func removingBackgroundFlag(_ tokens: [String]) -> [String] {
+        var result: [String] = []
+        var nextIsValue = false
+        for token in tokens {
+            if nextIsValue {
+                result.append(token)
+                nextIsValue = false
+                continue
+            }
+            guard token.hasPrefix("-"), token.count > 1, token != "--" else {
+                result.append(token)
+                continue
+            }
+            let chars = Array(token.dropFirst())
+            var kept = "-"
+            for (index, char) in chars.enumerated() {
+                if noValueFlags.contains(char) {
+                    if char != "f" { kept.append(char) }
+                    continue
+                }
+                // An option taking a value (or one we don't know): the rest is kept verbatim
+                kept += String(chars[index...])
+                nextIsValue = valueFlags.contains(char) && index == chars.count - 1
+                break
+            }
+            if kept != "-" { result.append(kept) }
+        }
+        return result
+    }
+
+    var isConnectable: Bool {
+        !host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && tunnels.allSatisfy(\.isComplete)
+            && (!tunnels.isEmpty || !additionalArgs.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     init(from decoder: Decoder) throws {

@@ -47,6 +47,14 @@ struct TunnelDetailView: View {
                             browseIdentityFile()
                         }
                     }
+                    SecureField(String(localized: "Key passphrase (if the key has one)"), text: $password)
+                        .onChange(of: password) { _, newValue in
+                            if newValue.isEmpty {
+                                KeychainService.deletePassword(for: draft.id)
+                            } else {
+                                KeychainService.savePassword(newValue, for: draft.id)
+                            }
+                        }
                 case .password:
                     SecureField(String(localized: "Password"), text: $password)
                         .onChange(of: password) { _, newValue in
@@ -175,7 +183,10 @@ struct TunnelDetailView: View {
                              : String(localized: "Connect"))
                     }
                 }
-                .disabled(draft.host.isEmpty || draft.username.isEmpty || draft.tunnels.isEmpty)
+                .disabled(!state.isActive && !draft.isConnectable)
+                .help(!state.isActive && !draft.isConnectable
+                      ? String(localized: "Enter a host, a username and at least one complete forwarding rule to connect.")
+                      : "")
             }
         }
         .sheet(isPresented: $showForwardingImport) {
