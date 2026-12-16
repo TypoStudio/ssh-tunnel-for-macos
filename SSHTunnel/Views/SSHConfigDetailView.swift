@@ -14,6 +14,8 @@ struct SSHConfigDetailView: View {
             .onChange(of: entryId) { _, _ in loadDraft() }
             .onChange(of: draft) { _, newValue in
                 guard loaded else { return }
+                // 항목을 고르기만 해도 draft 가 바뀌므로, 저장된 값과 다를 때만 파일에 씁니다.
+                guard store.entries.first(where: { $0.id == newValue.id }) != newValue else { return }
                 store.update(newValue)
             }
             .toolbar {
@@ -33,6 +35,7 @@ struct SSHConfigDetailView: View {
 
     private func loadDraft() {
         loaded = false
+        store.reloadIfChangedOnDisk()
         if let entry = store.entries.first(where: { $0.id == entryId }) {
             draft = entry
         }
