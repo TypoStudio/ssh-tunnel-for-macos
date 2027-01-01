@@ -16,7 +16,12 @@ final class AppSettings {
         didSet { UserDefaults.standard.set(notificationsEnabled, forKey: "notificationsEnabled") }
     }
 
+    var showTunnelSpeed: Bool {
+        didSet { UserDefaults.standard.set(showTunnelSpeed, forKey: "showTunnelSpeed") }
+    }
+
     init() {
+        self.showTunnelSpeed = UserDefaults.standard.bool(forKey: "showTunnelSpeed")
         self.openManagerOnLaunch = UserDefaults.standard.bool(forKey: "openManagerOnLaunch")
         self.launchAtLogin = SMAppService.mainApp.status == .enabled
 

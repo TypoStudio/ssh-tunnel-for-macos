@@ -1508,6 +1508,16 @@
         }
       }
     },
+    "Show Tunnel Speed in Menu Bar" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메뉴 막대에 터널 전송 속도 표시"
+          }
+        }
+      }
+    },
     "SSH Config" : {
       "localizations" : {
         "ko" : {
@@ -1584,6 +1594,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "터널 유형"
+          }
+        }
+      }
+    },
+    "Tunnel upload %@, download %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "터널 업로드 %1$@, 다운로드 %2$@"
           }
         }
       }

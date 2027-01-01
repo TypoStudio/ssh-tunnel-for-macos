@@ -7,6 +7,7 @@ struct SSHTunnelApp: App {
     @State private var processManager: SSHProcessManager
     @State private var pendingImport: SSHTunnelConfig?
     @State private var settings = AppSettings()
+    @State private var traffic = TunnelTrafficMonitor()
     @Environment(\.openWindow) private var openWindow
 
     init() {
@@ -23,7 +24,7 @@ struct SSHTunnelApp: App {
                     NSApp.activate(ignoringOtherApps: true)
                 }
         } label: {
-            Image(systemName: status.hasAnyConnection ? "light.beacon.max.fill" : "light.beacon.max")
+            menuBarImage
                 .onAppear {
                     // label onAppear fires once at app launch
                     if settings.notificationsEnabled {
@@ -46,6 +47,9 @@ struct SSHTunnelApp: App {
                     }
                 }
         }
+        .onChange(of: settings.showTunnelSpeed ? processManager.trafficSources : [:], initial: true) { _, sources in
+            traffic.update(sources: sources)
+        }
 
         Settings {
             SettingsView(settings: settings)
@@ -57,6 +61,7 @@ struct SSHTunnelApp: App {
                     handleURL(url)
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                    traffic.update(sources: [:])
                     processManager.disconnectOnQuit(configs: store.configs)
                     processManager.removeAllAskPassScripts()
                 }
@@ -73,6 +78,32 @@ struct SSHTunnelApp: App {
             }
         }
         .defaultSize(width: 550, height: 400)
+    }
+
+    private var menuBarImage: Image {
+        let symbol = status.hasAnyConnection ? "light.beacon.max.fill" : "light.beacon.max"
+        guard settings.showTunnelSpeed, status.hasAnyConnection, let speed = traffic.speed else {
+            return Image(systemName: symbol)
+        }
+
+        // MenuBarExtra uses a single status item image. Keep its width stable as rates change.
+        let upload = TunnelSpeed.format(speed.upload)
+        let download = TunnelSpeed.format(speed.download)
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .medium)
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.black]
+        let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        let image = NSImage(size: NSSize(width: 77, height: 22), flipped: false) { _ in
+            for (arrow, value, y) in [("↑", upload, 11.0), ("↓", download, 0.0)] {
+                let width = value.size(withAttributes: attributes).width
+                value.draw(at: NSPoint(x: 44 - width, y: y), withAttributes: attributes)
+                arrow.draw(at: NSPoint(x: 47, y: y), withAttributes: attributes)
+            }
+            icon?.draw(in: NSRect(x: 59, y: 2, width: 18, height: 18))
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = String(localized: "Tunnel upload \(upload), download \(download)")
+        return Image(nsImage: image)
     }
 
     private func autoConnectOnLaunch() {

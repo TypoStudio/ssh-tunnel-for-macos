@@ -8,6 +8,7 @@ final class SSHProcessManager {
     private var pipes: [UUID: Pipe] = [:]
     private var connectTimers: [UUID: DispatchWorkItem] = [:]
     var status: TunnelStatus
+    private(set) var trafficSources: [Int32: SSHTransport] = [:]
     var logs: [UUID: String] = [:]
 
     // Auto-reconnect state
@@ -111,6 +112,7 @@ final class SSHProcessManager {
         process.terminationHandler = { [weak self] proc in
             DispatchQueue.main.async {
                 guard let self else { return }
+                self.trafficSources.removeValue(forKey: proc.processIdentifier)
                 self.cleanupAskPassScript(configId: id)
                 self.connectTimers[id]?.cancel()
                 self.connectTimers.removeValue(forKey: id)
@@ -160,6 +162,7 @@ final class SSHProcessManager {
             let timer = DispatchWorkItem { [weak self] in
                 guard let self, let proc = self.processes[id], proc.isRunning else { return }
                 self.status.states[id] = .connected
+                self.trafficSources[proc.processIdentifier] = SSHTransport(port: config.port, log: self.logs[id] ?? "")
                 NotificationService.notifyConnected(name: self.reconnectConfigs[id]?.displayLabel ?? "")
             }
             connectTimers[id] = timer

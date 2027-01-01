@@ -23,7 +23,7 @@ struct SettingsView: View {
                 }
                 .tag(SettingsTab.about)
         }
-        .frame(width: 360, height: 260)
+        .frame(width: 360, height: 300)
     }
 }
 
@@ -37,6 +37,7 @@ private struct GeneralSettingsView: View {
         Form {
             Toggle(String(localized: "Launch at Login"), isOn: $settings.launchAtLogin)
             Toggle(String(localized: "Open Manager on Launch"), isOn: $settings.openManagerOnLaunch)
+            Toggle(String(localized: "Show Tunnel Speed in Menu Bar"), isOn: $settings.showTunnelSpeed)
             Toggle(String(localized: "Show Connection Notifications"), isOn: $settings.notificationsEnabled)
                 .onChange(of: settings.notificationsEnabled) { _, newValue in
                     if newValue { NotificationService.requestAuthorization() }

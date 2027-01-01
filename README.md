@@ -73,6 +73,7 @@ xcodebuild -project SSHTunnel.xcodeproj -scheme SSHTunnel -configuration Release
 
 ### Menu Bar
 - [x] Quick connect / disconnect from the menu bar
+- [x] **Settings → General → Show Tunnel Speed in Menu Bar** shows combined ↑ upload and ↓ download rates for this app's active SSH tunnels only. Off by default.
 - [x] Monitor running SSH processes
 - [x] Open Manager window from menu bar
 - [x] Settings with launch at login option
@@ -136,6 +137,7 @@ xattr -dr com.apple.quarantine /Applications/SSHTunnel.app
 - **SSH Config 연동** — `~/.ssh/config` 호스트를 탐색하고 터널 설정으로 불러오기
 - **인증** — 인증 키 파일 선택, macOS 키체인에 비밀번호 저장
 - **공유 및 가져오기** — `sshtunnel://` URL로 설정 공유, 붙여넣기로 가져오기
+- **터널 전송 속도** — 설정 → 일반 → 메뉴 막대에 터널 전송 속도 표시를 켜면 앱에서 연결한 터널의 ↑ 업로드와 ↓ 다운로드 속도를 각각 합산해 표시합니다. 기본값은 꺼짐입니다.
 - **메뉴 막대** — 메뉴 막대에서 빠른 연결/해제, SSH 프로세스 모니터링
 - **설정** — 로그인 시 자동 시작, 시작 시 매니저 열기
 - **자동 재연결** — 네트워크 복구 시 끊어진 터널 자동 재연결
